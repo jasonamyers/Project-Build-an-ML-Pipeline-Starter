@@ -1,4 +1,9 @@
 # Build an ML Pipeline for Short-Term Rental Prices in NYC
+
+## Project Links
+- **GitHub Repository:** https://github.com/jasonamyers/Project-Build-an-ML-Pipeline-Starter
+- **Weights & Biases Project (Public):** https://forge.coreweave.com/wandb/jasonamyers-western-governors-university/nyc_airbnb/overview (also accessible at https://wandb.ai/jasonamyers-western-governors-university/nyc_airbnb)
+
 You are working for a property management company renting rooms and properties for short periods of 
 time on various rental platforms. You need to estimate the typical price for a given property based 
 on the price of similar properties. Your company receives new data in bulk every week. The model needs 
@@ -8,6 +13,8 @@ In this project you will build such a pipeline.
 
 ## Table of contents
 
+- [Project Links](#project-links)
+- [Pipeline Results & Release Notes](#pipeline-results--release-notes)
 - [Preliminary steps](#preliminary-steps)
   * [Fork the Starter Kit](#fork-the-starter-kit)
   * [Create environment](#create-environment)
@@ -175,6 +182,32 @@ If you see the any error while running the command:
 
 Please, make sure all steps are using **the same** python version and that you have **conda installed**. Additionally, *mlflow* and *wandb* packages are crucial and should have the same version.
 
+
+## Pipeline Results & Release Notes
+
+### Reference Artifact & Pipeline Lineage
+The latest cleaned dataset (`clean_sample.csv`) is tagged with `reference` for data validation tests, and the full artifact lineage is tracked in W&B:
+
+![Reference tag on clean_sample.csv](images/wandb-tag-data-test.png)
+
+![W&B Pipeline Lineage Graph](images/wandb-pipeline-graph.png)
+
+### Model Selection & Test Verification (`sample1.csv`)
+A 4-run Hydra hyperparameter sweep (`max_depth` ∈ `{10, 50}`, `n_estimators` ∈ `{100, 200}`) selected `n_estimators=200`, `max_depth=50` (`random_forest_export:v3`, tagged `prod`):
+- **Validation set:** `MAE = 34.18`, `R² = 0.5506`
+- **Test set (`test_regression_model`):** `MAE = 33.85`, `R² = 0.5619` (comparable to validation, confirming no overfitting)
+
+### Release `1.0.0` Failure on `sample2.csv` & Release `1.0.1` Fix
+When running release `1.0.0` against the new data sample (`sample2.csv`), the `data_check` step failed `test_proper_boundaries` because **1 listing** out of 46,428 cleaned rows (`id=10830083`, Staten Island, `latitude=40.49979`, `longitude=-74.24084`, `price=$110`) fell just below the expected NYC latitude lower bound (`40.5 <= latitude <= 41.2`).
+
+![v1.0.0 failure on sample2.csv](images/v1.0.0-sample2-failure.jpg)
+
+Adding the NYC longitude/latitude filter (`-74.25 <= longitude <= -73.50` and `40.5 <= latitude <= 41.2`) to `src/basic_cleaning/run.py` and cutting release `1.0.1` resolved the data quality check and allowed the full pipeline to run end-to-end on `sample2.csv`, producing a new trained model (`random_forest_export:v5`, validation `MAE = 32.43`, `R² = 0.5781`).
+
+### Ideas for Future Releases
+- Add a configurable `max_minimum_nights` outlier filter and explore log-transforming skewed numeric features (`minimum_nights`, `calculated_host_listings_count`).
+- Benchmark gradient-boosted tree models (e.g., LightGBM / XGBoost) alongside Random Forest within the Hydra configuration.
+- Automate re-evaluation and promotion checks in CI when new weekly data samples arrive.
 
 ## License
 
